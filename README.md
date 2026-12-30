@@ -3,7 +3,7 @@
 Browse SwiftUI icons in the [free Mac app](https://sfgiant.app/SFGiant.zip).
 
 1. In Xcode 26.4 or newer, choose **File → Add Package Dependencies**.
-2. Enter `https://github.com/edwardsanchez/sf-giant.git` and select **Exact Version** `1.0.0`.
+2. Enter `https://github.com/edwardsanchez/sf-giant.git` and select **Exact Version** `1.0.1`.
 3. Link **SFGiant**. Keep your target’s asset catalog.
 4. Add **SFGiantBaker** under **Build Phases → Run Build Tool Plug-ins**. Review and trust the required plug-in when prompted.
 
