@@ -17,9 +17,9 @@ let package = Package(
         .plugin(name: "SFGiantBaker", targets: ["SFGiantBaker"])
     ],
     targets: [
-        .binaryTarget(name: "SFGiant", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.0.1/010666363bea/SFGiant.zip", checksum: "db6bcd8f5d0a4cfc60544761cff62864866c5c79bbdc35c5837e7ee3aec5072e"),
-        .binaryTarget(name: "SFGiantRoundedFont", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.0.1/010666363bea/SFGiantRoundedFont.zip", checksum: "c73384fc72bee4d9f6679cef3b805d9f752f36c2e5a506670420aa4ade4c4f81"),
-        .binaryTarget(name: "SFGiantBakerTools", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.0.1/010666363bea/SFGiantBaker.zip", checksum: "fab17e30c3dfc55ced6bd447d7f38478e2193857a4d05020014f807044e2d830"),
+        .binaryTarget(name: "SFGiant", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.1.0/b6c62636f6bb/SFGiant.zip", checksum: "61f850be86fecfaedfd88106c6f2599a7482a194c1ea160b993414f155d9bba8"),
+        .binaryTarget(name: "SFGiantRoundedFont", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.1.0/b6c62636f6bb/SFGiantRoundedFont.zip", checksum: "f41922e20b34da2b2a37c87ec56687b31eeb64d16c3a19453e1a8429f462bfdf"),
+        .binaryTarget(name: "SFGiantBakerTools", url: "https://sf-giant-releases.edwardsanchez.workers.dev/sf-giant/1.1.0/b6c62636f6bb/SFGiantBaker.zip", checksum: "e03d451dacc86fa3c7c1c16442d1628ab83aace05e5965bbf58bad00b8b958ee"),
         .plugin(name: "SFGiantBaker", capability: .buildTool(), dependencies: ["SFGiantBakerTools"])
     ]
 )

@@ -2,7 +2,7 @@
 
 Read the [SF Giant documentation](https://sfgiant.app/docs/) for SwiftUI examples and the SF Builder guide.
 The site covers only the latest release. Compare the package version shown at the top
-of the page (`#package-version`) with this checkout’s `VERSION` (1.0.1) and the app’s
+of the page (`#package-version`) with this checkout’s `VERSION` (1.1.0) and the app’s
 resolved dependency in `Package.resolved`.
 
 If the versions differ or the site is unavailable, check the installed module’s
