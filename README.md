@@ -1,6 +1,8 @@
 # SF Giant
 
 Use SF Giant’s original icons alongside Apple’s SF Symbols in SwiftUI.
+With the [sf-giant skill](https://sfgiant.app/docs/#sf-giant), Claude Code and Codex can find icons by meaning,
+compare previews and combine symbols.
 
 ```swift
 import SwiftUI
@@ -11,8 +13,8 @@ SFGiant(.bee.fill)
 
 ## Install
 
-[Get SF Giant](https://sfgiant.app/get/) for the Swift package and the free Mac app.
-The Swift package (`1.1.0`) requires Xcode 26.4 or later.
+[Get SF Giant](https://sfgiant.app/get/) for the Swift package, the skill and the free Mac app.
+The Swift package (`1.2.0`) requires Xcode 26.4 or later.
 
 Already have SF Giant? Click **View instructions** in your *Getting started with SF Giant* email.
 

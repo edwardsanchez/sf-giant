@@ -1,0 +1,191 @@
+#!/usr/bin/python3 -IB
+"""Find SwiftUI symbols and preview literal expressions in a disposable Swift package."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+PACKAGE = SKILL.parents[1]
+sys.path.insert(0, str(HERE))
+from search import search, suggest
+
+
+def spelling(name):
+    return "." + ".".join("_" + p if p[0].isdigit() else p for p in name.split("."))
+
+
+def catalog():
+    with (SKILL / "assets/catalog.jsonl").open(encoding="utf-8") as stream:
+        return {row["name"]: row for row in map(json.loads, stream)}
+
+
+def find(args, rows):
+    query = " ".join(args.query).strip()
+    if not query and not args.kind:
+        raise ValueError("Give a search phrase or choose --kind badge or --kind container.")
+    choices = [r for r in rows.values() if not args.kind or r.get(args.kind)]
+    hits = search(choices, query, args.source, explain=True)
+    if not hits:
+        hits = suggest(choices, query, rows.get, args.source)
+    results = []
+    for hit in hits[:args.limit]:
+        name = hit["name"]
+        expression = spelling(name)
+        if args.kind == "badge":
+            stem = ".".join(p for p in name.split(".") if p != "fill")
+            expression = ".folder.badge(" + spelling(stem) + ")"
+        elif args.kind == "container":
+            expression += "(container: .bee)"
+        row = dict(name=name, swift=f"SFGiant({expression})", sources=hit["sources"],
+                   match=hit.get("match", "suggestion"), use=hit["use"], shape=hit["shape"])
+        if "corrected_query" in hit:
+            row["corrected_query"] = hit["corrected_query"]
+        results.append(row)
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    elif not results:
+        print("No matching symbols. Try a shorter action, a synonym or the shape.")
+    else:
+        if "corrected_query" in results[0]:
+            print("Showing results for " + results[0]["corrected_query"])
+        if results[0]["match"] == "suggestion":
+            print("Suggestions (partial matches)")
+        for row in results:
+            print(row["swift"], " · ", " + ".join(row["sources"]), sep="")
+            print("  " + " · ".join(row["use"][:3] + row["shape"][:1]))
+
+
+# Only dot members, argument labels, numbers and short text literals may enter
+# the generated Swift. The package checks actual names, types and combinations.
+TOKEN = re.compile(r'\.[a-zA-Z_][a-zA-Z_0-9]*|[a-zA-Z]+:|-?[0-9]+(?:\.[0-9]+)?|"[a-zA-Z0-9]{1,3}"|[(), ]')
+
+PREVIEW_ACCESS = ("SwiftPM needs to start its own sandbox and write to the build cache. "
+                  "If the agent sandbox blocks this, request approval to run just the preview "
+                  "outside it. Search still works offline.")
+
+
+def build_error(output):
+    # Some Swift drivers color the severity even when stdout goes to a pipe.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    lines = plain.splitlines()
+    denied = [line for line in lines if re.search(r"sandbox_apply|operation not permitted|permission denied", line, re.I)]
+    if denied:
+        return denied[0] + "\n" + PREVIEW_ACCESS
+    diagnostics = [line for line in lines if ": error: " in line]
+    return "\n".join(diagnostics) or plain[-3000:].strip() or "SwiftPM could not build the preview."
+
+
+def expression(value, rows):
+    value = value.strip()
+    if value in rows:
+        return spelling(value)
+    if value.startswith("SFGiant(") and value.endswith(")"):
+        value = value[8:-1].strip()
+    if len(value) > 384 or not value.startswith("."):
+        raise ValueError(f"Expected a catalog name or dot expression: {value}")
+    depth = 0
+    offset = 0
+    for match in TOKEN.finditer(value):
+        if match.start() != offset:
+            break
+        token = match.group()
+        if token == "(":
+            depth += 1
+        elif token == ")":
+            depth -= 1
+        if depth < 0 or depth > 8 or (depth == 0 and token == ","):
+            break
+        offset = match.end()
+    if depth or offset != len(value):
+        raise ValueError(f"Expected a single literal symbol expression: {value}")
+    return value
+
+
+def preview(args, rows):
+    if len(args.symbols) > 12:
+        raise ValueError("Compare up to 12 symbols per sheet.")
+    expressions = [expression(value, rows) for value in args.symbols]
+    output = args.output or Path(tempfile.mkdtemp(prefix="sf-giant-")) / "preview.png"
+    if output.suffix.lower() != ".png" or not output.parent.is_dir():
+        raise ValueError("Choose a .png path in an existing directory.")
+    if output.exists() or output.is_symlink():
+        raise ValueError(f"Choose a new file. {output} already exists.")
+    # The normal build plug-in sees complete expressions, just as it does
+    # in a client app. Nothing is written to the installed dependency.
+    with tempfile.TemporaryDirectory(prefix="sf-giant-client-") as tmp:
+        root = Path(tmp) / "Client"
+        root.mkdir()
+        (root / "Package.swift").write_text("""// swift-tools-version: 6.3
+import PackageDescription
+let package = Package(name: "Sheet", platforms: [.macOS(.v14)],
+    dependencies: [.package(name: "sf-giant", path: "sf-giant")],
+    targets: [.executableTarget(name: "Preview",
+        dependencies: [.product(name: "SFGiant", package: "sf-giant")],
+        plugins: [.plugin(name: "SFGiantBaker", package: "sf-giant")])])
+""")
+        (root / "sf-giant").symlink_to(PACKAGE, target_is_directory=True)
+        source = root / "Sources/Preview"
+        source.mkdir(parents=True)
+        (source / "Preview.swift").write_bytes((HERE / "Preview.swift").read_bytes())
+        items = ",\n".join(f"    SFName({item})" for item in expressions)
+        (source / "Candidates.swift").write_text(
+            f"import SFGiant\n@MainActor let candidates: [SFName] = [\n{items}\n]\n")
+        labels = [f"SFGiant({item})" for item in expressions]
+        # Share compiled modules, keeping each request's inputs and PNG separate.
+        cache = Path.home() / "Library/Caches/SFGiant/SkillPreview"
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            lock = (cache / "lock").open("a")
+        except PermissionError as error:
+            raise ValueError(f"{error}\n{PREVIEW_ACCESS}") from error
+        with lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            subprocess.run(["xcrun", "swift", "run", "--package-path", root,
+                            "--scratch-path", cache / "build", "--build-system", "swiftbuild",
+                            "-Xlinker", "-rpath", "-Xlinker", "@executable_path", "Preview",
+                            root / "preview.png", "rtl" if args.rtl else "ltr", *labels],
+                           env=dict(os.environ, NO_COLOR="1"), check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        png = (root / "preview.png").read_bytes()
+        with output.open("xb") as dest:
+            dest.write(png)
+    print("\n".join(labels))
+    print(output.absolute())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=(PACKAGE / "VERSION").read_text().strip())
+    commands = parser.add_subparsers(required=True)
+    lookup = commands.add_parser("search", help="Search by intent, shape or catalog name.")
+    lookup.add_argument("query", nargs="*")
+    lookup.add_argument("--source", choices=("system", "custom"))
+    lookup.add_argument("--kind", choices=("badge", "container"))
+    lookup.add_argument("--limit", type=int, default=6)
+    lookup.add_argument("--json", action="store_true")
+    lookup.set_defaults(run=find)
+    sheet = commands.add_parser("preview", help="Build and render one to twelve names or dot expressions.")
+    sheet.add_argument("symbols", nargs="+")
+    sheet.add_argument("--output", type=Path, help="New PNG file (defaults to a temporary path).")
+    sheet.add_argument("--rtl", action="store_true", help="Render symbols right to left.")
+    sheet.set_defaults(run=preview)
+    args = parser.parse_args()
+    if getattr(args, "limit", 1) < 1:
+        parser.error("--limit must be positive.")
+    try:
+        args.run(args, catalog())
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    except subprocess.CalledProcessError as error:
+        parser.exit(1, build_error(error.stdout) + "\n")
+
+
+if __name__ == "__main__":
+    main()

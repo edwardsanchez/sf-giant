@@ -1,0 +1,4 @@
+interface:
+  display_name: "SF Giant"
+  short_description: "Find, preview and compose symbols for SwiftUI"
+  default_prompt: "Use $sf-giant to compare icons for recurring payments and show the best choice in SwiftUI."
