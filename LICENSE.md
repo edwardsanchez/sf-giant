@@ -1,6 +1,6 @@
 # SF Giant License
 
-Copyright © 2026 Amor Fati Apps LLC. All rights reserved.
+Copyright © 2027 Amor Fati Apps LLC. All rights reserved.
 
 “The Software” includes the downloads this package references, the SF Giant frameworks, the SF Giant Rounded font, the
 build plug-in with its tools, and the symbols they contain or produce.

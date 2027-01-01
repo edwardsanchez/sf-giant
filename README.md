@@ -14,7 +14,7 @@ SFGiant(.bee.fill)
 ## Install
 
 [Get SF Giant](https://sfgiant.app/get/) for the Swift package, the skill and the free Mac app.
-The Swift package (`1.2.0`) requires Xcode 26.4 or later.
+The Swift package (`1.3.0`) requires Xcode 26.4 or later.
 
 Already have SF Giant? Click **View instructions** in your *Getting started with SF Giant* email.
 
